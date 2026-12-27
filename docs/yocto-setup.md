@@ -74,8 +74,8 @@ Local source retrieval was tested using the previously
 qualified repositories. Fresh upstream retrieval remains
 to be verified independently.
 
-The custom TechLab BSP and hardware tests are integrated
-in subsequent Sprint 1 tasks.
+For the integrated BSP and image generation, see [BSP integration](bsp-integration.md).
+Physical hardware testing is tracked in S1-03.
 
 ## Generated Files
 

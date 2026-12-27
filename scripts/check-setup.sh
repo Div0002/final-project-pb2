@@ -7,6 +7,10 @@ cd "$ROOT"
 echo "=== Shell syntax ==="
 bash -n scripts/fetch-yocto.sh
 bash -n scripts/setup-build.sh
+bash -n scripts/provision-ssh.sh
+bash -n scripts/build-image.sh
+bash -n scripts/provision-ssh.sh
+bash -n scripts/build-image.sh
 
 echo "=== Source manifest ==="
 awk '

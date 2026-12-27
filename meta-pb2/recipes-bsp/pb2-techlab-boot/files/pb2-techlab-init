@@ -1,0 +1,12 @@
+#!/bin/sh
+
+PATH=/sbin:/bin:/usr/sbin:/usr/bin
+
+case "$1" in
+    start|restart)
+        modprobe mma8452 &&
+        modprobe leds-pwm-multicolor
+        ;;
+    stop)
+        ;;
+esac

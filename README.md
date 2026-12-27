@@ -22,3 +22,5 @@ Vladimir Dimov (Div0002)
 ## Development Setup
 
 - [Reproducible Yocto setup and validation](docs/yocto-setup.md)
+
+- [BSP integration and image generation](docs/bsp-integration.md)
