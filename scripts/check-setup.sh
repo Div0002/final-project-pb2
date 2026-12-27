@@ -9,8 +9,12 @@ bash -n scripts/fetch-yocto.sh
 bash -n scripts/setup-build.sh
 bash -n scripts/provision-ssh.sh
 bash -n scripts/build-image.sh
+bash -n scripts/run-hardware-smoke.sh
+sh -n tests/hardware-smoke-target.sh
 bash -n scripts/provision-ssh.sh
 bash -n scripts/build-image.sh
+bash -n scripts/run-hardware-smoke.sh
+sh -n tests/hardware-smoke-target.sh
 
 echo "=== Source manifest ==="
 awk '

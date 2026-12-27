@@ -24,3 +24,5 @@ Vladimir Dimov (Div0002)
 - [Reproducible Yocto setup and validation](docs/yocto-setup.md)
 
 - [BSP integration and image generation](docs/bsp-integration.md)
+
+- [Hardware smoke tests and validation results](docs/hardware-validation.md)
