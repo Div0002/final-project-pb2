@@ -18,3 +18,7 @@ Coursera AESD Final Project
 ## Author
 
 Vladimir Dimov (Div0002)
+
+## Development Setup
+
+- [Reproducible Yocto setup and validation](docs/yocto-setup.md)

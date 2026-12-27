@@ -1,0 +1,5 @@
+bitbake https://git.openembedded.org/bitbake 2.18 6e260eb6ab1631607ea414d9ff8ede1155faa5d9
+openembedded-core https://git.openembedded.org/openembedded-core wrynose 1dc4b90903b014a610c753ce0cc65b343a17796b
+meta-yocto https://git.yoctoproject.org/meta-yocto wrynose e941c69844c28fc40c4f149251f7281207525abe
+meta-arm https://git.yoctoproject.org/meta-arm wrynose 673e8d7c5dcd14de58092eb73e6ecc5eee5c1735
+meta-ti https://git.yoctoproject.org/meta-ti wrynose eebb2953399d61052a57d27649e6d5ec47691a60
