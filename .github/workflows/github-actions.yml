@@ -24,3 +24,6 @@ jobs:
 
       - name: Compile native C application
         run: make -C app
+
+      - name: Run unit and application lifecycle tests
+        run: make -C app test

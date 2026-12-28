@@ -31,3 +31,4 @@ Vladimir Dimov (Div0002)
 
 - [Accelerometer acquisition validation](docs/accelerometer-acquisition.md)
 - [Motion detection and RGB LED control](docs/motion-detection.md)
+- [POSIX threading and application validation](docs/threading-and-tests.md)

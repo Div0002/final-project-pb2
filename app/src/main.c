@@ -1,50 +1,42 @@
-#include "accel.h"
-#include "motion.h"
-#include "led.h"
+#include "sensor_worker.h"
 
 #include <ctype.h>
 #include <errno.h>
+#include <inttypes.h>
 #include <math.h>
 #include <signal.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
-#define SAMPLE_PERIOD_MS 100
-#define DEFAULT_SAMPLES 20
 #define MAX_SAMPLES 10000
-
-static volatile sig_atomic_t stop_requested = 0;
-
-static void handle_signal(int sig)
-{
-    (void)sig;
-    stop_requested = 1;
-}
 
 static void usage(const char *program)
 {
     printf("Usage: %s [--samples N] [--threshold VALUE]\n", program);
-    printf("  --samples N         Number of samples (1-10000)\n");
+    printf("  --samples N         Finite test mode (1-10000)\n");
     printf("  --threshold VALUE   Motion threshold in m/s^2\n");
+    printf("  Default: continuous monitoring\n");
+    printf("  Stop with SIGINT or SIGTERM\n");
+}
+
+static void report_error(const char *operation, int rc)
+{
+    fprintf(stderr, "%s: %s\n", operation, strerror(rc));
 }
 
 int main(int argc, char **argv)
 {
-    struct accel_device sensor;
-    struct accel_sample sample;
-    struct motion_detector detector;
-    struct motion_result motion;
-    struct led_device led;
-    struct timespec deadline;
-    struct timespec now;
-    struct sigaction action = {0};
+    struct monitor_state state;
+    struct monitor_snapshot snapshot;
+    pthread_t worker;
+    sigset_t signals;
 
-    unsigned long samples = DEFAULT_SAMPLES;
+    unsigned long samples = 0;
     double threshold = MOTION_DEFAULT_THRESHOLD;
     int status = EXIT_SUCCESS;
+    int rc;
 
     const char *iio_root = getenv("PB2_IIO_ROOT");
     const char *led_path = getenv("PB2_LED_PATH");
@@ -78,6 +70,7 @@ int main(int argc, char **argv)
 
         } else if (!strcmp(argv[i], "--threshold") &&
                    i + 1 < argc) {
+
             const char *value = argv[++i];
 
             errno = 0;
@@ -86,7 +79,6 @@ int main(int argc, char **argv)
             if (errno || end == value || *end ||
                 !isfinite(threshold) || threshold <= 0.0)
                 goto invalid_argument;
-
         } else {
             goto invalid_argument;
         }
@@ -94,122 +86,120 @@ int main(int argc, char **argv)
 
     setvbuf(stdout, NULL, _IOLBF, 0);
 
-    action.sa_handler = handle_signal;
-    sigemptyset(&action.sa_mask);
+    /*
+     * Block termination signals before creating worker threads.
+     * Workers inherit this signal mask.
+     */
+    if (sigemptyset(&signals) ||
+        sigaddset(&signals, SIGINT) ||
+        sigaddset(&signals, SIGTERM)) {
 
-    if (sigaction(SIGINT, &action, NULL) ||
-        sigaction(SIGTERM, &action, NULL)) {
-        perror("Signal configuration");
+        perror("Signal set initialization");
         return EXIT_FAILURE;
     }
 
-    if (motion_init(&detector, threshold)) {
-        perror("Motion initialization");
+    rc = pthread_sigmask(SIG_BLOCK, &signals, NULL);
+
+    if (rc) {
+        report_error("Signal mask configuration", rc);
         return EXIT_FAILURE;
     }
 
-    if (led_init(&led, led_path)) {
-        perror("LED initialization");
+    rc = monitor_init(&state);
+
+    if (rc) {
+        report_error("Shared state initialization", rc);
         return EXIT_FAILURE;
     }
 
-    if (accel_init(&sensor, iio_root)) {
-        perror("Accelerometer initialization");
-        goto hardware_error;
+    struct sensor_worker_args args = {
+        .state = &state,
+        .iio_root = iio_root,
+        .led_path = led_path,
+        .sample_limit = samples,
+        .threshold = threshold
+    };
+
+    printf("PB2 Motion Monitoring\n");
+    printf("Mode: %s\n", samples ? "FINITE" : "CONTINUOUS");
+
+    rc = pthread_create(&worker, NULL, sensor_worker, &args);
+
+    if (rc) {
+        report_error("Sensor thread creation", rc);
+        monitor_destroy(&state);
+        return EXIT_FAILURE;
     }
 
-    printf("Sensor: %s\n", sensor.path);
-    printf("Scale: %.6f\n", sensor.scale);
-    printf("Threshold: %.3f m/s^2\n", threshold);
-    printf("Sampling period: %d ms\n", SAMPLE_PERIOD_MS);
+    printf("Main: sensor thread created\n");
 
-    if (clock_gettime(CLOCK_MONOTONIC, &deadline)) {
-        perror("Clock initialization");
-        goto hardware_error;
-    }
+    for (;;) {
+        struct timespec timeout = {0, 100000000L};
 
-    for (unsigned long i = 0;
-         i < samples && !stop_requested; i++) {
+        rc = monitor_get(&state, &snapshot);
 
-        if (accel_read(&sensor, &sample)) {
-            perror("Accelerometer acquisition");
-            goto hardware_error;
+        if (rc) {
+            report_error("Shared state read", rc);
+            status = EXIT_FAILURE;
+            break;
         }
 
-        if (clock_gettime(CLOCK_MONOTONIC, &now)) {
-            perror("Monotonic clock");
-            goto hardware_error;
-        }
-
-        uint64_t now_ms =
-            (uint64_t)now.tv_sec * 1000U +
-            (uint64_t)now.tv_nsec / 1000000U;
-
-        if (motion_update(&detector, &sample, now_ms, &motion)) {
-            perror("Motion detection");
-            goto hardware_error;
-        }
-
-        enum led_state state =
-            motion.active ? LED_MOTION : LED_STATIONARY;
-
-        if (led_set_state(&led, state)) {
-            perror("RGB LED control");
-            goto hardware_error;
-        }
-
-        printf("%lu: X=%7.3f Y=%7.3f Z=%7.3f "
-               "delta=%6.3f motion=%d LED=%s\n",
-               i + 1, sample.x, sample.y, sample.z,
-               motion.delta, motion.active ? 1 : 0,
-               motion.active ? "BLUE" : "GREEN");
-
-        if (i + 1 == samples || stop_requested)
+        if (snapshot.worker_done)
             break;
 
-        deadline.tv_nsec += SAMPLE_PERIOD_MS * 1000000L;
+        int sig = sigtimedwait(&signals, NULL, &timeout);
 
-        if (deadline.tv_nsec >= 1000000000L) {
-            deadline.tv_sec++;
-            deadline.tv_nsec -= 1000000000L;
+        if (sig == SIGINT || sig == SIGTERM) {
+            printf("Main: shutdown requested (%s)\n",
+                   sig == SIGINT ? "SIGINT" : "SIGTERM");
+            break;
         }
 
-        int rc;
-
-        do {
-            rc = clock_nanosleep(CLOCK_MONOTONIC,
-                                 TIMER_ABSTIME,
-                                 &deadline, NULL);
-        } while (rc == EINTR && !stop_requested);
-
-        if (rc && rc != EINTR) {
-            errno = rc;
-            perror("Sampling timer");
-            goto hardware_error;
+        if (sig == -1 && errno != EAGAIN && errno != EINTR) {
+            perror("Signal wait");
+            status = EXIT_FAILURE;
+            break;
         }
     }
 
-    goto cleanup;
+    rc = monitor_request_stop(&state);
 
-hardware_error:
-    status = EXIT_FAILURE;
-    fprintf(stderr, "Hardware error detected\n");
-
-    if (led_set_state(&led, LED_ERROR) == 0) {
-        struct timespec delay = {2, 0};
-        printf("LED=RED\n");
-        nanosleep(&delay, NULL);
-    } else {
-        perror("Error indication");
+    if (rc) {
+        report_error("Worker stop request", rc);
+        status = EXIT_FAILURE;
     }
 
-cleanup:
-    if (led_set_state(&led, LED_OFF)) {
-        perror("LED shutdown");
+    rc = pthread_join(worker, NULL);
+
+    if (rc) {
+        report_error("Sensor thread join", rc);
+        return EXIT_FAILURE;
+    }
+
+    printf("Main: sensor thread joined\n");
+
+    rc = monitor_get(&state, &snapshot);
+
+    if (rc) {
+        report_error("Final shared state read", rc);
         status = EXIT_FAILURE;
     } else {
-        printf("LED=OFF\n");
+        printf("Published measurements: %" PRIu64 "\n",
+               snapshot.sequence);
+
+        if (!snapshot.worker_done ||
+            snapshot.worker_status != EXIT_SUCCESS)
+            status = EXIT_FAILURE;
     }
+
+    rc = monitor_destroy(&state);
+
+    if (rc) {
+        report_error("Shared state destruction", rc);
+        status = EXIT_FAILURE;
+    }
+
+    printf("Application exit status: %d\n", status);
 
     return status;
 

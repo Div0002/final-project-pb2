@@ -76,9 +76,10 @@ change was 3.203 m/s² without triggering motion.
 
 ## Limitations
 
-The application currently operates for a finite
-number of samples and uses temporary deployment.
+The application now supports continuous threaded operation
+and finite test execution.
 
-Continuous threaded operation and synchronization
-will be implemented in S2-03. TCP/IP communication
-and permanent Yocto installation follow in Sprint 3.
+See [POSIX threading and application validation](threading-and-tests.md).
+
+TCP/IP communication and permanent Yocto installation
+follow in Sprint 3.
