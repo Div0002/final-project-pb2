@@ -10,3 +10,5 @@ test.sh.log
 # Final project generated directories
 /layers/
 /build/
+
+/app/build/

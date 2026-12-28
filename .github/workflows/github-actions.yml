@@ -21,3 +21,6 @@ jobs:
 
       - name: Validate Yocto setup
         run: ./scripts/check-setup.sh
+
+      - name: Compile native C application
+        run: make -C app

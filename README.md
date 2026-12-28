@@ -28,3 +28,5 @@ Vladimir Dimov (Div0002)
 - [Hardware smoke tests and validation results](docs/hardware-validation.md)
 
 - [Application design and acceptance criteria](docs/application-design.md)
+
+- [Accelerometer acquisition validation](docs/accelerometer-acquisition.md)
