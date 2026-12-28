@@ -7,13 +7,13 @@ CFLAGS += -std=c11 -Wall -Wextra -Wpedantic
 LDLIBS += -lm
 
 TARGET = $(BUILD_DIR)/pb2-motion
-SOURCES = src/main.c src/accel.c
+SOURCES = src/main.c src/accel.c src/motion.c src/led.c
 
 .PHONY: all clean
 
 all: $(TARGET)
 
-$(TARGET): $(SOURCES) include/accel.h
+$(TARGET): $(SOURCES) include/accel.h include/motion.h include/led.h
 	@mkdir -p $(@D)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(SOURCES) $(LDLIBS)
 

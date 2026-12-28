@@ -30,3 +30,4 @@ Vladimir Dimov (Div0002)
 - [Application design and acceptance criteria](docs/application-design.md)
 
 - [Accelerometer acquisition validation](docs/accelerometer-acquisition.md)
+- [Motion detection and RGB LED control](docs/motion-detection.md)
