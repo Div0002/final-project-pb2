@@ -26,3 +26,5 @@ Vladimir Dimov (Div0002)
 - [BSP integration and image generation](docs/bsp-integration.md)
 
 - [Hardware smoke tests and validation results](docs/hardware-validation.md)
+
+- [Application design and acceptance criteria](docs/application-design.md)
