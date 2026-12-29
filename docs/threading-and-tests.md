@@ -2,11 +2,12 @@
 
 ## Architecture
 
-The application consists of two POSIX threads:
+The application supports three POSIX threads in default TCP mode (two in sensor-only mode):
 
 - Main thread: initialization, signal handling and lifecycle management.
 - Sensor worker: accelerometer acquisition, motion detection,
   RGB LED control and measurement publication.
+- TCP server worker: remote monitoring requests.
 
 ## Synchronization
 
@@ -18,8 +19,7 @@ monotonic timestamp, acceleration values and motion status.
 
 Hardware operations are performed outside the mutex.
 
-The shared state also provides the interface for the
-TCP server planned for Sprint 3.
+The shared state also provides the interface for the TCP server.
 
 ## Execution
 
@@ -68,7 +68,7 @@ require no physical hardware or root privileges.
 
 The complete test suite is configured in GitHub Actions.
 
-## Physical Hardware Validation
+## Physical Hardware Validation (Sprint 2 baseline)
 
 Platform: PocketBeagle 2 with TechLab Cape.
 Operating system: Yocto Wrynose, Linux 6.12.57-ti.
@@ -95,5 +95,5 @@ constitute a hard real-time timing guarantee.
 Hardware errors terminate the application after error
 indication and cleanup.
 
-TCP/IP monitoring, permanent Yocto installation and
-automatic startup will be implemented in Sprint 3.
+TCP/IP monitoring is implemented; see [TCP/IP monitoring](tcp-monitoring.md).
+Permanent Yocto installation and automatic startup remain pending.

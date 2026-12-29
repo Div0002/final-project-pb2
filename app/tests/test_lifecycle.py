@@ -31,7 +31,7 @@ def test_shutdown(binary, env, led, root, sig):
 
     with log.open("w") as stream:
         process = subprocess.Popen(
-            [str(binary)],
+            [str(binary), "--no-server"],
             env=env,
             stdout=stream,
             stderr=subprocess.STDOUT,

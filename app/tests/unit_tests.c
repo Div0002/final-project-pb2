@@ -2,7 +2,9 @@
 #include "motion.h"
 #include "led.h"
 #include "monitor_state.h"
+#include "protocol.h"
 
+#include <errno.h>
 #include <math.h>
 #include <sched.h>
 #include <stdio.h>
@@ -306,12 +308,86 @@ static void test_shared_state(void)
     puts("PASS: Shared state and 10000 concurrent publications");
 }
 
+
+static void expect_reply(const char *request,
+                         size_t request_length,
+                         const struct monitor_snapshot *snapshot,
+                         const char *expected)
+{
+    char response[PROTOCOL_RESPONSE_MAX];
+
+    int length = protocol_reply(request, request_length,
+                                snapshot, response,
+                                sizeof(response));
+
+    CHECK(length == (int)strlen(expected));
+    CHECK(strcmp(response, expected) == 0);
+}
+
+static void test_protocol(void)
+{
+    struct monitor_snapshot snapshot = {0};
+
+    expect_reply("GET\n", 4, &snapshot, "ERR,NO_DATA\n");
+
+    snapshot.status = MONITOR_OK;
+    snapshot.sequence = 42;
+    snapshot.sample.x = 1.25;
+    snapshot.sample.y = -2.5;
+    snapshot.sample.z = 9.75;
+    snapshot.motion.active = false;
+
+    expect_reply("GET\n", 4, &snapshot,
+                 "OK,42,1.250,-2.500,9.750,0\n");
+
+    snapshot.motion.active = true;
+
+    expect_reply("GET\n", 4, &snapshot,
+                 "OK,42,1.250,-2.500,9.750,1\n");
+
+    expect_reply("SET\n", 4, &snapshot, "ERR,BAD_REQUEST\n");
+    expect_reply("GET", 3, &snapshot, "ERR,BAD_REQUEST\n");
+    expect_reply("GET\r\n", 5, &snapshot, "ERR,BAD_REQUEST\n");
+    expect_reply("", 0, &snapshot, "ERR,BAD_REQUEST\n");
+    expect_reply("GE\0\n", 4, &snapshot, "ERR,BAD_REQUEST\n");
+
+    snapshot.status = MONITOR_DEVICE_ERROR;
+
+    expect_reply("GET\n", 4, &snapshot, "ERR,DEVICE\n");
+
+    snapshot.status = MONITOR_OK;
+    snapshot.sample.x = NAN;
+
+    expect_reply("GET\n", 4, &snapshot, "ERR,DEVICE\n");
+
+    char small_buffer[4];
+
+    errno = 0;
+
+    CHECK(protocol_reply("GET\n", 4, &snapshot,
+                         small_buffer,
+                         sizeof(small_buffer)) == -1);
+
+    CHECK(errno == EOVERFLOW);
+
+    errno = 0;
+
+    CHECK(protocol_reply(NULL, 0, &snapshot,
+                         small_buffer,
+                         sizeof(small_buffer)) == -1);
+
+    CHECK(errno == EINVAL);
+
+    puts("PASS: TCP protocol responses and error handling");
+}
+
 int main(void)
 {
     test_accelerometer();
     test_motion();
     test_led();
     test_shared_state();
+    test_protocol();
 
     puts("PASS: All unit tests");
 

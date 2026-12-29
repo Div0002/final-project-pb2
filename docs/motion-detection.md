@@ -81,5 +81,5 @@ and finite test execution.
 
 See [POSIX threading and application validation](threading-and-tests.md).
 
-TCP/IP communication and permanent Yocto installation
-follow in Sprint 3.
+TCP/IP communication is implemented; see [TCP/IP monitoring](tcp-monitoring.md).
+Permanent Yocto installation remains pending.
