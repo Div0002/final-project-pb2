@@ -1,0 +1,159 @@
+#!/bin/sh
+
+PATH=/sbin:/bin:/usr/sbin:/usr/bin
+
+DAEMON=/usr/bin/pb2-motion
+PIDFILE=/run/pb2-motion.pid
+LOGFILE=/run/pb2-motion.log
+LOCKDIR=/run/pb2-motion.lock
+
+same_process()
+{
+    case "$1" in
+        ''|*[!0-9]*) return 1 ;;
+    esac
+
+    [ "$1" -gt 1 ] || return 1
+
+    [ "$(readlink "/proc/$1/exe" 2>/dev/null)" = "$DAEMON" ]
+}
+
+is_running()
+{
+    [ -r "$PIDFILE" ] || return 1
+    read -r pid < "$PIDFILE" || return 1
+    same_process "$pid"
+}
+
+start_service()
+{
+    if is_running; then
+        echo "pb2-motion already running (PID $pid)"
+        return 0
+    fi
+
+    if pidof pb2-motion >/dev/null 2>&1; then
+        echo "ERROR: Another pb2-motion instance is running"
+        return 1
+    fi
+
+    [ -x "$DAEMON" ] || {
+        echo "ERROR: Application is not installed"
+        return 1
+    }
+
+    rm -f "$PIDFILE"
+
+    echo "Starting pb2-motion..."
+
+    : > "$LOGFILE" || return 1
+
+    (
+        trap '' HUP
+        exec "$DAEMON"
+    ) </dev/null >>"$LOGFILE" 2>&1 &
+
+    pid=$!
+
+    if ! printf '%s\n' "$pid" > "$PIDFILE"; then
+        kill -TERM "$pid" 2>/dev/null
+        return 1
+    fi
+
+    for n in 1 2 3 4 5; do
+        sleep 1
+
+        if is_running &&
+           grep -q '^TCP server worker started$' "$LOGFILE" &&
+           grep -q '^1: ' "$LOGFILE"; then
+
+            echo "pb2-motion started (PID $pid)"
+            return 0
+        fi
+
+        if ! kill -0 "$pid" 2>/dev/null; then
+            rm -f "$PIDFILE"
+            echo "ERROR: Application startup failed"
+            cat "$LOGFILE"
+            return 1
+        fi
+    done
+
+    echo "ERROR: Application startup timeout"
+    cat "$LOGFILE"
+
+    stop_service
+    return 1
+}
+
+stop_service()
+{
+    if ! is_running; then
+        rm -f "$PIDFILE"
+        echo "pb2-motion service is not running"
+        return 0
+    fi
+
+    echo "Stopping pb2-motion (PID $pid)..."
+
+    kill -TERM "$pid" || return 1
+
+    for n in 1 2 3 4 5; do
+        if ! same_process "$pid"; then
+            rm -f "$PIDFILE"
+            echo "pb2-motion stopped"
+            return 0
+        fi
+
+        sleep 1
+    done
+
+    if ! same_process "$pid"; then
+        rm -f "$PIDFILE"
+        echo "pb2-motion stopped"
+        return 0
+    fi
+
+    echo "ERROR: Application did not terminate gracefully"
+    return 1
+}
+
+case "$1" in
+    start|stop|restart)
+        if ! mkdir "$LOCKDIR" 2>/dev/null; then
+            echo "ERROR: Service operation already in progress"
+            exit 1
+        fi
+
+        trap 'rmdir "$LOCKDIR" 2>/dev/null' 0
+        trap 'exit 1' HUP INT TERM
+
+        case "$1" in
+            start)
+                start_service
+                ;;
+            stop)
+                stop_service
+                ;;
+            restart)
+                stop_service && start_service
+                ;;
+        esac
+        exit $?
+        ;;
+
+    status)
+        if is_running; then
+            echo "pb2-motion running (PID $pid)"
+            exit 0
+        fi
+
+        echo "pb2-motion service is not running"
+        exit 3
+        ;;
+
+    *)
+        echo "Usage: $0 {start|stop|restart|status}"
+        exit 1
+        ;;
+esac

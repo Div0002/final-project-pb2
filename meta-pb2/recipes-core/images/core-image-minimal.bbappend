@@ -10,3 +10,5 @@ pb2_install_techlab_dtb() {
     install -m 0644 "$DT" "$DT.stock"
     install -m 0644 "${DEPLOY_DIR_IMAGE}/pb2-techlab.dtb" "$DT"
 }
+
+IMAGE_INSTALL:append = " pb2-motion"

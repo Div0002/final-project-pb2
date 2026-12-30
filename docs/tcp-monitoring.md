@@ -133,5 +133,5 @@ The server processes clients sequentially.
 The protocol is intended for a trusted direct USB link;
 it does not provide authentication or encryption.
 
-Permanent installation and automatic service startup
-are implemented in the next project milestone.
+Permanent installation and automatic service startup are implemented and validated on physical hardware.
+See [Yocto application integration](yocto-application-integration.md).

@@ -96,4 +96,5 @@ Hardware errors terminate the application after error
 indication and cleanup.
 
 TCP/IP monitoring is implemented; see [TCP/IP monitoring](tcp-monitoring.md).
-Permanent Yocto installation and automatic startup remain pending.
+Permanent Yocto installation and automatic startup are implemented and validated.
+See [Yocto application integration](yocto-application-integration.md).

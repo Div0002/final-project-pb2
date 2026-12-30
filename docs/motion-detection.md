@@ -82,4 +82,5 @@ and finite test execution.
 See [POSIX threading and application validation](threading-and-tests.md).
 
 TCP/IP communication is implemented; see [TCP/IP monitoring](tcp-monitoring.md).
-Permanent Yocto installation remains pending.
+Permanent Yocto installation and automatic startup are implemented and validated.
+See [Yocto application integration](yocto-application-integration.md).
