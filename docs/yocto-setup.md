@@ -71,8 +71,14 @@ The following checks passed on the development PC:
 - 2188 recipes parsed with zero errors.
 
 Local source retrieval was tested using the previously
-qualified repositories. Fresh upstream retrieval remains
-to be verified independently.
+qualified repositories.
+
+On 2026-12-30, fresh retrieval directly from the five upstream
+repositories was independently verified in an isolated directory
+without using a local source seed. All five retrieved Git revisions
+matched yocto-sources.txt exactly.
+
+The existing build environment and validated image were unchanged.
 
 For the integrated BSP and image generation, see [BSP integration](bsp-integration.md).
 Physical hardware testing is tracked in S1-03.
